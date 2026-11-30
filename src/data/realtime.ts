@@ -24,6 +24,8 @@ export function useRealtime(hid: string | undefined, userId: string | undefined)
       ['events', keys.events(hid), []],
       ['budget_movements', keys.movements(hid), [keys.balances(hid)]],
       ['budgets', keys.balances(hid), []],
+      ['custody_funds', keys.custodyFunds(hid), []],
+      ['custody_movements', keys.custodyMovements(hid), []],
       // Los apartados (wish_claims) no van por Realtime para no filtrar la sorpresa al dueño;
       // se refrescan cuando cambia un deseo, al volver a la app y al reconectar.
       ['wishes', keys.wishes(hid), [keys.claims(hid)]],

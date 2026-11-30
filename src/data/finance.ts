@@ -453,6 +453,7 @@ export function useToggleItem(hid: string, uid: string) {
         void qc.invalidateQueries({ queryKey: keys.finAccounts(hid, uid) });
         void qc.invalidateQueries({ queryKey: keys.finMovements(hid, uid) });
       }
+      if (v.item.custody_fund_id) void qc.invalidateQueries({ queryKey: keys.custodyMovements(hid) });
     },
   });
 }

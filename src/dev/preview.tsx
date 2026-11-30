@@ -235,6 +235,38 @@ qc.setQueryData(keys.balances(HID), balances);
 qc.setQueryData(keys.movements(HID), movements);
 qc.setQueryData(keys.wishes(HID), wishes);
 qc.setQueryData(keys.claims(HID), claims);
+// Guardadito de ejemplo: debe haber $52k, guardado $31k, falta reponer $21k
+qc.setQueryData(keys.custodyFunds(HID), [
+  { id: 'cf1', household_id: HID, name: 'Ahorro de Humberto', sort: 1, created_at: at(-10, 9) },
+]);
+qc.setQueryData(keys.custodyMovements(HID), [
+  {
+    id: 'cm2',
+    household_id: HID,
+    fund_id: 'cf1',
+    kind: 'tomado',
+    amount_cents: 2100000,
+    in_account: true,
+    concept: 'Faltante al 30 nov',
+    fin_item_id: null,
+    period: null,
+    created_by: ME,
+    created_at: at(-1, 9),
+  },
+  {
+    id: 'cm1',
+    household_id: HID,
+    fund_id: 'cf1',
+    kind: 'recibido',
+    amount_cents: 5200000,
+    in_account: true,
+    concept: 'Saldo al 30 nov',
+    fin_item_id: null,
+    period: null,
+    created_by: ME,
+    created_at: at(-1, 9),
+  },
+]);
 
 // ?listas=1 agrega listas de ejemplo (Posada, Mandado) con algunos pendientes
 if (new URLSearchParams(location.search).has('listas')) {
@@ -344,6 +376,7 @@ localStorage.setItem('lola:giftsView', screen === 'gifts' ? 'listas' : 'deseos')
     kind,
     sort_order: Number(id.slice(1)),
     account_id: null,
+    custody_fund_id: null,
     done_at: done ? at(-1, 9) : null,
     created_at: at(-3, 9),
     updated_at: at(-3, 9),

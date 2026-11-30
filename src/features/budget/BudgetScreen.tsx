@@ -25,6 +25,7 @@ import { useNavigate } from 'react-router';
 import { useSelectedList } from '../items/selectedList';
 import { isDone } from '../items/select';
 import { AmountSheet, type AmountMode } from './AmountSheet';
+import { CustodySection } from './CustodySection';
 
 /** Presupuesto del hogar: bolsas compartidas. Las listas con presupuesto descuentan de una bolsa. */
 export function BudgetScreen() {
@@ -32,6 +33,7 @@ export function BudgetScreen() {
     <main className="flex flex-col gap-4">
       <h1 className="m-0 text-[30px] font-bold tracking-tight">Presupuesto</h1>
       <HouseholdBudget />
+      <CustodySection />
     </main>
   );
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { fmtMXN } from '../../lib/money';
 import { Sheet } from '../../ui/Sheet';
 import { PrimaryButton, inputCls } from '../../ui/kit';
@@ -25,13 +25,27 @@ interface AmountProps {
   budgetName: string;
   onClose: () => void;
   onConfirm: (v: { cents: number; concept: string | null }) => void;
+  /** Personalización para otros usos (guardaditos). */
+  title?: string;
+  verb?: string;
+  conceptPlaceholder?: string;
+  extra?: ReactNode;
 }
 
 export function AmountSheet(props: AmountProps) {
   return props.mode ? <AmountForm {...props} mode={props.mode} /> : null;
 }
 
-function AmountForm({ mode, budgetName, onClose, onConfirm }: AmountProps & { mode: AmountMode }) {
+function AmountForm({
+  mode,
+  budgetName,
+  onClose,
+  onConfirm,
+  title,
+  verb,
+  conceptPlaceholder,
+  extra,
+}: AmountProps & { mode: AmountMode }) {
   const [digits, setDigits] = useState('');
   const [concept, setConcept] = useState('');
   const pesos = Number(digits) || 0;
@@ -43,14 +57,14 @@ function AmountForm({ mode, budgetName, onClose, onConfirm }: AmountProps & { mo
     <Sheet
       open
       onClose={onClose}
-      title={rest ? `Gasté de ${budgetName}` : `Agregué a ${budgetName}`}
+      title={title ?? (rest ? `Gasté de ${budgetName}` : `Agregué a ${budgetName}`)}
       footer={
         <PrimaryButton
           tone={rest ? 'gasto' : 'abono'}
           disabled={!pesos}
           onClick={() => onConfirm({ cents, concept: concept.trim() || null })}
         >
-          {pesos ? `${rest ? 'Restar' : 'Sumar'} ${fmtMXN(cents)}` : 'Escribe un monto'}
+          {pesos ? `${verb ?? (rest ? 'Restar' : 'Sumar')} ${fmtMXN(cents)}` : 'Escribe un monto'}
         </PrimaryButton>
       }
     >
@@ -72,9 +86,10 @@ function AmountForm({ mode, budgetName, onClose, onConfirm }: AmountProps & { mo
           maxLength={80}
           value={concept}
           onChange={(e) => setConcept(e.target.value)}
-          placeholder="¿En qué? (opcional)"
+          placeholder={conceptPlaceholder ?? '¿En qué? (opcional)'}
           enterKeyHint="done"
         />
+        {extra}
         <div className="grid grid-cols-4 gap-2">
           {CHIPS.map((c) => (
             <button

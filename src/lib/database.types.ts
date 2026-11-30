@@ -106,6 +106,54 @@ export type Database = {
           },
         ];
       };
+      custody_funds: {
+        Row: { created_at: string; household_id: string; id: string; name: string; sort: number };
+        Insert: { created_at?: string; household_id: string; id?: string; name: string; sort?: number };
+        Update: { created_at?: string; household_id?: string; id?: string; name?: string; sort?: number };
+        Relationships: [];
+      };
+      custody_movements: {
+        Row: {
+          amount_cents: number;
+          concept: string | null;
+          created_at: string;
+          created_by: string | null;
+          fin_item_id: string | null;
+          fund_id: string;
+          household_id: string;
+          id: string;
+          in_account: boolean;
+          kind: string;
+          period: string | null;
+        };
+        Insert: {
+          amount_cents: number;
+          concept?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          fin_item_id?: string | null;
+          fund_id: string;
+          household_id: string;
+          id?: string;
+          in_account?: boolean;
+          kind: string;
+          period?: string | null;
+        };
+        Update: {
+          amount_cents?: number;
+          concept?: string | null;
+          created_at?: string;
+          created_by?: string | null;
+          fin_item_id?: string | null;
+          fund_id?: string;
+          household_id?: string;
+          id?: string;
+          in_account?: boolean;
+          kind?: string;
+          period?: string | null;
+        };
+        Relationships: [];
+      };
       events: {
         Row: {
           created_at: string;
@@ -240,6 +288,7 @@ export type Database = {
           account_id: string | null;
           amount_cents: number;
           created_at: string;
+          custody_fund_id: string | null;
           done_at: string | null;
           grp: string;
           household_id: string;
@@ -255,6 +304,7 @@ export type Database = {
           account_id?: string | null;
           amount_cents?: number;
           created_at?: string;
+          custody_fund_id?: string | null;
           done_at?: string | null;
           grp: string;
           household_id: string;
@@ -270,6 +320,7 @@ export type Database = {
           account_id?: string | null;
           amount_cents?: number;
           created_at?: string;
+          custody_fund_id?: string | null;
           done_at?: string | null;
           grp?: string;
           household_id?: string;
@@ -791,6 +842,17 @@ export type Database = {
       };
     };
     Views: {
+      custody_balances: {
+        Row: {
+          fund_id: string | null;
+          held_cents: number | null;
+          household_id: string | null;
+          name: string | null;
+          owed_cents: number | null;
+          sort: number | null;
+        };
+        Relationships: [];
+      };
       budget_balances: {
         Row: {
           added_cents: number | null;
