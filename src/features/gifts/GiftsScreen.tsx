@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Segmented } from '../../ui/kit';
+import { Icon } from '../../ui/Icon';
 import { WishesScreen } from '../wishes/WishesScreen';
 import { ItemsScreen } from '../items/ItemsScreen';
 
@@ -8,9 +8,9 @@ const VIEW_KEY = 'lola:giftsView';
 
 function getView(): GiftsView {
   try {
-    return localStorage.getItem(VIEW_KEY) === 'listas' ? 'listas' : 'deseos';
+    return localStorage.getItem(VIEW_KEY) === 'deseos' ? 'deseos' : 'listas';
   } catch {
-    return 'deseos';
+    return 'listas';
   }
 }
 
@@ -30,16 +30,24 @@ export function GiftsScreen() {
   };
   return (
     <main className="flex flex-col gap-4">
-      <h1 className="m-0 text-[30px] font-bold tracking-tight">Regalos</h1>
-      <Segmented
-        label="Regalos"
-        value={view}
-        onChange={change}
-        options={[
-          { value: 'deseos', label: 'Deseos' },
-          { value: 'listas', label: 'Para regalar' },
-        ]}
-      />
+      <header className="flex items-center justify-between gap-2">
+        <h1 className="m-0 text-[30px] font-bold tracking-tight">{view === 'deseos' ? 'Deseos' : 'Regalos'}</h1>
+        <button
+          type="button"
+          onClick={() => change(view === 'deseos' ? 'listas' : 'deseos')}
+          className="-mr-2 flex h-11 items-center gap-1 rounded-full px-3 text-[14px] font-bold text-primary-hover"
+        >
+          {view === 'deseos' ? (
+            <>
+              <Icon name="chevronLeft" size={16} stroke={2.6} /> Para regalar
+            </>
+          ) : (
+            <>
+              Deseos de cada quien <Icon name="chevronRight" size={16} stroke={2.6} />
+            </>
+          )}
+        </button>
+      </header>
       {view === 'deseos' ? <WishesScreen /> : <ItemsScreen scope="gift" />}
     </main>
   );

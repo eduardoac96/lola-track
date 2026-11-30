@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useApp } from '../../app/context';
 import {
   useFinPlanPoints,
@@ -17,6 +18,7 @@ export function CaminoView({ accounts }: { accounts: FinAccount[] }) {
   const steps = useFinPlanSteps(hid, userId);
   const points = useFinPlanPoints(hid, userId);
   const toggle = useToggleStep(hid, userId);
+  const [detail, setDetail] = useState(false);
 
   if (steps.isLoading || points.isLoading) return <Spinner />;
   const st = planStatus(new Date(), steps.data ?? [], points.data ?? [], accounts);
@@ -61,36 +63,6 @@ export function CaminoView({ accounts }: { accounts: FinAccount[] }) {
         </span>
       </section>
 
-      {/* Contra el plan */}
-      <section className="flex flex-col gap-2">
-        <h2 className="m-0 text-[18px] font-extrabold">
-          {st.refMonth ? `Contra el plan (cierre de ${monthLabel(st.refMonth)})` : 'Contra el plan'}
-        </h2>
-        {st.checks.length === 0 ? (
-          <EmptyCard>La primera revisión se hace al cerrar el primer mes del plan.</EmptyCard>
-        ) : (
-          <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[20px] border border-line bg-card p-0">
-            {st.checks.map((c, n) => (
-              <li
-                key={c.account.id}
-                className={`flex min-h-12 items-center gap-3 px-4 py-2 ${n === st.checks.length - 1 ? '' : 'border-b border-line-soft'}`}
-              >
-                <span className="flex-1 text-[15px] font-bold">{c.account.name}</span>
-                <span className="flex flex-col items-end">
-                  <span className="text-[15px] font-extrabold">{fmtMXN(c.actual)}</span>
-                  <span className="text-[12px] font-semibold text-muted">Plan {fmtMXN(c.expected)}</span>
-                </span>
-                <span
-                  className={`w-20 text-right text-[13px] font-extrabold ${c.diff >= 0 ? 'text-abono' : c.behind ? 'text-gasto' : 'text-muted'}`}
-                >
-                  {c.diff === 0 ? 'Igual' : `${c.diff > 0 ? '+' : '−'}${fmtMXN(Math.abs(c.diff))}`}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
       {/* Pasos */}
       {total > 0 && (
         <section className="flex flex-col gap-2">
@@ -115,8 +87,49 @@ export function CaminoView({ accounts }: { accounts: FinAccount[] }) {
         </section>
       )}
 
+      <button
+        type="button"
+        onClick={() => setDetail((v) => !v)}
+        aria-expanded={detail}
+        className="h-11 self-center px-3 text-[14px] font-bold text-primary-hover"
+      >
+        {detail ? 'Ocultar comparación con el plan' : 'Ver comparación con el plan'}
+      </button>
+
+      {/* Contra el plan */}
+      {detail && (
+        <section className="flex flex-col gap-2">
+          <h2 className="m-0 text-[18px] font-extrabold">
+            {st.refMonth ? `Contra el plan (cierre de ${monthLabel(st.refMonth)})` : 'Contra el plan'}
+          </h2>
+          {st.checks.length === 0 ? (
+            <EmptyCard>La primera revisión se hace al cerrar el primer mes del plan.</EmptyCard>
+          ) : (
+            <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[20px] border border-line bg-card p-0">
+              {st.checks.map((c, n) => (
+                <li
+                  key={c.account.id}
+                  className={`flex min-h-12 items-center gap-3 px-4 py-2 ${n === st.checks.length - 1 ? '' : 'border-b border-line-soft'}`}
+                >
+                  <span className="flex-1 text-[15px] font-bold">{c.account.name}</span>
+                  <span className="flex flex-col items-end">
+                    <span className="text-[15px] font-extrabold">{fmtMXN(c.actual)}</span>
+                    <span className="text-[12px] font-semibold text-muted">Plan {fmtMXN(c.expected)}</span>
+                  </span>
+                  <span
+                    className={`w-20 text-right text-[13px] font-extrabold ${c.diff >= 0 ? 'text-abono' : c.behind ? 'text-gasto' : 'text-muted'}`}
+                  >
+                    {c.diff === 0 ? 'Igual' : `${c.diff > 0 ? '+' : '−'}${fmtMXN(Math.abs(c.diff))}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
       {/* Mes a mes */}
-      {table.length > 0 && (
+      {detail && table.length > 0 && (
         <section className="flex flex-col gap-2">
           <h2 className="m-0 text-[18px] font-extrabold">Mes a mes (saldo esperado al cierre)</h2>
           <div className="overflow-x-auto rounded-[20px] border border-line bg-card">

@@ -1,6 +1,6 @@
 /**
  * Vista previa de pantallas con datos de ejemplo (solo dev, no entra al build).
- * http://localhost:5173/preview.html?screen=now|items|agenda|budget|finance|wishes|gifts|login|onboarding  (&como=pareja: verlo como la pareja)
+ * http://localhost:5173/preview.html?screen=now|items|budget|finance|wishes|gifts|login|onboarding  (&como=pareja: verlo como la pareja)
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -17,7 +17,6 @@ import type { Member } from '../data/household';
 import { NowScreen } from '../features/now/NowScreen';
 import { Celebrations } from '../features/celebrate/Celebrations';
 import { ItemsScreen } from '../features/items/ItemsScreen';
-import { AgendaScreen } from '../features/agenda/AgendaScreen';
 import { BudgetScreen } from '../features/budget/BudgetScreen';
 import { GiftsScreen } from '../features/gifts/GiftsScreen';
 import { MeScreen } from '../features/me/MeScreen';
@@ -355,7 +354,7 @@ const ctx: AppCtx = {
 const screen = new URLSearchParams(location.search).get('screen') ?? 'now';
 
 // Regalos: ?screen=wishes abre Deseos, ?screen=gifts abre Para regalar
-localStorage.setItem('lola:giftsView', screen === 'gifts' ? 'listas' : 'deseos');
+localStorage.setItem('lola:giftsView', screen === 'wishes' ? 'deseos' : 'listas');
 {
   const fi = (
     id: string,
@@ -521,7 +520,6 @@ localStorage.setItem('lola:giftsView', screen === 'gifts' ? 'listas' : 'deseos')
 const paths: Record<string, string> = {
   now: '/',
   items: '/pendientes',
-  agenda: '/agenda',
   budget: '/presupuesto',
   finance: '/yo',
   wishes: '/regalos',
@@ -543,7 +541,6 @@ createRoot(document.getElementById('root')!).render(
                   <Routes>
                     <Route path="/" element={<NowScreen />} />
                     <Route path="/pendientes" element={<ItemsScreen />} />
-                    <Route path="/agenda" element={<AgendaScreen />} />
                     <Route path="/presupuesto" element={<BudgetScreen />} />
                     <Route path="/regalos" element={<GiftsScreen />} />
                     <Route path="/yo" element={<MeScreen />} />

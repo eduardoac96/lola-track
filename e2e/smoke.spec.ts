@@ -32,8 +32,8 @@ test('navega entre las 4 secciones', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Nuestra casa' })).toBeVisible();
   for (const [tab, heading] of [
     ['Pendientes', 'Pendientes'],
-    ['Agenda', 'Agenda'],
-    ['Presupuesto', 'Presupuesto'],
+    ['Dinero', 'Dinero'],
+    ['Regalos', 'Regalos'],
     ['Ahora', 'Nuestra casa'],
   ] as const) {
     await page.getByRole('navigation', { name: 'Secciones' }).getByRole('link', { name: tab }).click();
@@ -96,9 +96,9 @@ test('un guardado fallido se revierte y avisa', async ({ page }) => {
   await expect(page.getByText('$38,450')).toBeVisible();
 });
 
-test('agenda: crear evento para hoy', async ({ page }) => {
-  await page.goto('/preview.html?screen=agenda');
-  await page.getByRole('button', { name: /Agregar hoy/ }).click();
+test('próximos: crear cita para hoy desde Ahora', async ({ page }) => {
+  await page.goto('/preview.html?screen=now');
+  await page.getByRole('button', { name: 'Cita' }).click();
   await page.getByPlaceholder('Visita del plomero').fill('Comprar pañales');
   await page.getByLabel('Hora').fill('21:00');
   await page.getByRole('button', { name: 'Agregar a la agenda' }).click();
@@ -267,8 +267,8 @@ test.describe('mejoras v1.1', () => {
     await expect(hoy).toBeVisible();
     await expect(hoy.getByText('Asegurar muebles a la pared')).toBeVisible();
     await expect(page.getByRole('img', { name: /Casa lista al \d+%/ })).toBeVisible();
-    await expect(page.getByRole('link', { name: /Presupuesto · Bebé/ })).toBeVisible();
-    await expect(page.getByText('Próximo')).toHaveCount(0);
+    await expect(page.getByRole('link', { name: /Dinero · Bebé/ })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Próximos' })).toBeVisible();
   });
 
   test('toggle día/noche cambia el tema y se recuerda', async ({ page }) => {

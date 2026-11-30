@@ -28,9 +28,11 @@ export function FinanceView() {
   const movements = useFinMovements(hid, userId);
   const toggle = useToggleItem(hid, userId);
   const [period, setPeriod] = useState<Period>(() => currentPeriod(new Date()));
-  const [tab, setTab] = useState<'camino' | 'quincena' | 'gastos' | 'extras' | 'saldos'>('camino');
+  const [tab, setTab] = useState<'quincena' | 'plan'>('quincena');
   const [draft, setDraft] = useState<ItemDraft | null>(null);
   const [account, setAccount] = useState<FinAccount | 'new' | null>(null);
+  const [showGastos, setShowGastos] = useState(false);
+  const [openGrp, setOpenGrp] = useState<string | null>(null);
 
   const all = useMemo(() => items.data ?? [], [items.data]);
   const accountName = useMemo(() => {
@@ -67,15 +69,10 @@ export function FinanceView() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'camino', label: 'Camino' },
           { value: 'quincena', label: 'Quincena' },
-          { value: 'gastos', label: 'Gastos' },
-          { value: 'extras', label: 'Extras' },
-          { value: 'saldos', label: 'Saldos' },
+          { value: 'plan', label: 'Plan' },
         ]}
       />
-
-      {tab === 'camino' && <CaminoView accounts={accounts.data ?? []} />}
 
       {tab === 'quincena' && (
         <>
@@ -136,18 +133,42 @@ export function FinanceView() {
             label={`Agregar al ${period.grp === '15' ? '15' : '30'}`}
             onClick={() => setDraft({ section: 'quincena', grp: period.grp })}
           />
+          <button
+            type="button"
+            onClick={() => setShowGastos((v) => !v)}
+            aria-expanded={showGastos}
+            className="h-11 self-center px-3 text-[14px] font-bold text-primary-hover"
+          >
+            {showGastos ? 'Ocultar gastos sueltos' : 'Gastos sueltos del mes'}
+          </button>
+          {showGastos && <GastosView movements={movements.data ?? []} lines={all} />}
         </>
       )}
 
-      {tab === 'gastos' && <GastosView movements={movements.data ?? []} lines={all} />}
-
-      {tab === 'extras' && (
+      {tab === 'plan' && (
         <>
+          <CaminoView accounts={accounts.data ?? []} />
+          <h2 className="m-0 mt-2 text-[22px] font-extrabold">Ingresos extra</h2>
           {extras.length === 0 && (
             <EmptyCard>Aguinaldo, bonos o fondo de ahorro: agrega cómo vas a repartirlos.</EmptyCard>
           )}
           {extras.map(([grp, rows]) => {
             const sx = summarize(rows, new Set(rows.filter((r) => r.done_at).map((r) => r.id)));
+            const closed = sx.count > 0 && sx.doneCount === sx.count && openGrp !== grp;
+            if (closed)
+              return (
+                <button
+                  key={grp}
+                  type="button"
+                  onClick={() => setOpenGrp(grp)}
+                  className="flex min-h-11 items-center justify-between rounded-[16px] bg-soft px-4 text-left text-[14px] font-bold text-muted"
+                >
+                  <span className="flex items-center gap-2">
+                    <Icon name="check" size={16} stroke={3} /> {grp}
+                  </span>
+                  <span>{fmtMXN(sx.total)}</span>
+                </button>
+              );
             return (
               <section key={grp} className="flex flex-col gap-2">
                 <div className="flex items-baseline justify-between">
@@ -170,11 +191,7 @@ export function FinanceView() {
             );
           })}
           <AddButton label="Agregar extra" onClick={() => setDraft({ section: 'extra', grp: extras[0]?.[0] ?? '' })} />
-        </>
-      )}
-
-      {tab === 'saldos' && (
-        <>
+          <h2 className="m-0 mt-2 text-[22px] font-extrabold">Saldos</h2>
           {(accounts.data ?? []).length === 0 && <EmptyCard>Agrega tus deudas y tu fondo de emergencia.</EmptyCard>}
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
             {(accounts.data ?? []).map((a) => (

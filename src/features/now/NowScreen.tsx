@@ -19,6 +19,8 @@ import { useSetPriority } from '../items/usePriority';
 import { EventRow } from '../agenda/EventCard';
 import { EventSheet, type EventTarget } from '../agenda/EventSheet';
 import { buildToday } from './today';
+import { PushBanner } from './PushBanner';
+import { addDays, startOfDay } from '../../lib/dates';
 
 const R = 19;
 const C = 2 * Math.PI * R;
@@ -67,6 +69,18 @@ export function NowScreen() {
   const today = useMemo(() => buildToday(all, events.data ?? []), [all, events.data]);
   const main = balances.data?.[0];
   const loading = items.isPending || events.isPending;
+  // Próximos: eventos después de hoy (60 días), lo que antes vivía en Agenda.
+  const nextEvents = useMemo(() => {
+    const from = addDays(startOfDay(new Date()), 1).getTime();
+    const to = addDays(startOfDay(new Date()), 61).getTime();
+    return (events.data ?? [])
+      .filter((e) => {
+        const t = Date.parse(e.starts_at);
+        return t >= from && t < to;
+      })
+      .sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+      .slice(0, 5);
+  }, [events.data]);
 
   return (
     <main className="mx-auto flex w-full max-w-[640px] flex-col gap-5">
@@ -113,6 +127,8 @@ export function NowScreen() {
         </div>
       </header>
 
+      <PushBanner />
+
       {main && (
         <Link
           to="/presupuesto"
@@ -120,7 +136,7 @@ export function NowScreen() {
         >
           <span className="flex items-center gap-2 text-muted">
             <Icon name="wallet" size={18} />
-            Presupuesto · {main.name}
+            Dinero · {main.name}
           </span>
           <span className="flex items-center gap-1">
             <span className={main.available_cents < 0 ? 'text-gasto' : ''}>{fmtMXN(main.available_cents)}</span>
@@ -175,6 +191,29 @@ export function NowScreen() {
               </Link>
             )}
           </>
+        )}
+      </section>
+
+      <section className="flex flex-col gap-2.5" aria-label="Próximos">
+        <SectionTitle
+          right={
+            <button
+              type="button"
+              onClick={() => setEventTarget({ kind: 'new', day: new Date() })}
+              className="flex min-h-11 items-center gap-1 text-[14px] font-bold text-primary-hover"
+            >
+              <Icon name="plus" size={16} stroke={2.6} /> Cita
+            </button>
+          }
+        >
+          Próximos
+        </SectionTitle>
+        {nextEvents.length === 0 ? (
+          <p className="m-0 text-[13px] font-medium text-muted">Nada agendado. Agrega citas con “+ Cita”.</p>
+        ) : (
+          nextEvents.map((ev) => (
+            <EventRow key={ev.id} ev={ev} onOpen={() => setEventTarget({ kind: 'edit', event: ev })} />
+          ))
         )}
       </section>
 

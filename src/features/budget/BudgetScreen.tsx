@@ -31,7 +31,7 @@ import { CustodySection } from './CustodySection';
 export function BudgetScreen() {
   return (
     <main className="flex flex-col gap-4">
-      <h1 className="m-0 text-[30px] font-bold tracking-tight">Presupuesto</h1>
+      <h1 className="m-0 text-[30px] font-bold tracking-tight">Dinero</h1>
       <HouseholdBudget />
       <CustodySection />
     </main>
@@ -50,6 +50,7 @@ function HouseholdBudget() {
   const [creating, setCreating] = useState(false);
   const [editingBudget, setEditingBudget] = useState<Balance | null>(null);
   const [editingMov, setEditingMov] = useState<Movement | null>(null);
+  const [allMovs, setAllMovs] = useState(false);
   const lists = useLists(hid);
   const items = useItems(hid);
   const navigate = useNavigate();
@@ -242,11 +243,11 @@ function HouseholdBudget() {
               <EmptyCard>Sin movimientos todavía.</EmptyCard>
             ) : (
               <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[20px] border border-line bg-card p-0">
-                {movs.map((m, i) => (
+                {(allMovs ? movs : movs.slice(0, 4)).map((m, i, shown) => (
                   <MovementRow
                     key={m.id}
                     m={m}
-                    last={i === movs.length - 1}
+                    last={i === shown.length - 1}
                     who={memberById(m.created_by)}
                     onDelete={() => remove(m)}
                     onOpen={() => setEditingMov(m)}
@@ -254,7 +255,16 @@ function HouseholdBudget() {
                 ))}
               </ul>
             )}
-            {movs.length > 0 && (
+            {movs.length > 4 && (
+              <button
+                type="button"
+                onClick={() => setAllMovs((v) => !v)}
+                className="h-11 text-[14px] font-bold text-primary-hover"
+              >
+                {allMovs ? 'Ver menos' : `Ver todos (${movs.length})`}
+              </button>
+            )}
+            {allMovs && movs.length > 0 && (
               <p className="m-0 text-center text-[12px] font-medium text-muted">
                 Toca un movimiento para editarlo · desliza a la izquierda para eliminar.
               </p>

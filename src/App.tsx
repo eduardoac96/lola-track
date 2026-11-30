@@ -11,7 +11,6 @@ import { LoginScreen } from './features/auth/LoginScreen';
 import { OnboardingScreen } from './features/auth/OnboardingScreen';
 import { NowScreen } from './features/now/NowScreen';
 import { ItemsScreen } from './features/items/ItemsScreen';
-import { AgendaScreen } from './features/agenda/AgendaScreen';
 import { BudgetScreen } from './features/budget/BudgetScreen';
 import { GiftsScreen } from './features/gifts/GiftsScreen';
 import { MeScreen } from './features/me/MeScreen';
@@ -101,7 +100,7 @@ function Shell({ userId, email, data }: { userId: string; email: string; data: H
           <Routes>
             <Route path="/" element={<NowScreen />} />
             <Route path="/pendientes" element={<ItemsScreen />} />
-            <Route path="/agenda" element={<AgendaScreen />} />
+            <Route path="/agenda" element={<Navigate to="/" replace />} />
             <Route path="/presupuesto" element={<BudgetScreen />} />
             <Route path="/regalos" element={<GiftsScreen />} />
             <Route path="/deseos" element={<Navigate to="/regalos" replace />} />
