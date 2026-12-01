@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { accountSeries, finishMonth, monthChange, progressPct, realPace } from './progress';
+import {
+  accountSeries,
+  finishMonth,
+  monthChange,
+  monthsAhead,
+  progressPct,
+  realPace,
+  simulatePayoff,
+} from './progress';
 
 const today = new Date('2026-11-30T18:00:00Z');
 const acc = { id: 'a', kind: 'deuda', balance_cents: 300_000_00, created_at: '2026-08-01T00:00:00Z' };
@@ -98,5 +106,36 @@ describe('ritmo y fechas', () => {
         today,
       ),
     ).toBe(10_000_00);
+  });
+});
+
+describe('simulatePayoff', () => {
+  const nov = new Date('2026-11-30T18:00:00Z');
+  it('camioneta Inbursa: 1.1925 % mensual, $8,684.80 → nov 2030 (48 pagos)', () => {
+    const s = simulatePayoff(
+      313_914_21,
+      { rate_bp: 11925, payment_cents: 868_480, annual_cents: null, annual_month: null },
+      nov,
+    )!;
+    expect(s.months).toBe(48);
+    expect(s.finish).toBe('2030-11-01');
+    expect(monthsAhead(s.finish, '2031-12-31')).toBe(13);
+  });
+  it('terreno sin intereses con anualidad de diciembre → abr 2030', () => {
+    const s = simulatePayoff(
+      171_000_00,
+      { rate_bp: 0, payment_cents: 3_000_00, annual_cents: 12_000_00, annual_month: 12 },
+      nov,
+    )!;
+    expect(s.finish).toBe('2030-04-01');
+  });
+  it('si el pago no cubre intereses no proyecta', () => {
+    expect(
+      simulatePayoff(
+        1_000_000_00,
+        { rate_bp: 10000, payment_cents: 5_000_00, annual_cents: null, annual_month: null },
+        nov,
+      ),
+    ).toBeNull();
   });
 });

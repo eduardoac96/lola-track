@@ -208,6 +208,11 @@ export function useSaveAccount(hid: string, uid: string) {
               target_cents: row.target_cents ?? null,
               start_cents: row.start_cents ?? null,
               track: row.track ?? 'pagos',
+              rate_bp: row.rate_bp ?? null,
+              payment_cents: row.payment_cents ?? null,
+              annual_cents: row.annual_cents ?? null,
+              annual_month: row.annual_month ?? null,
+              due_on: row.due_on ?? null,
               sort_order: Date.now(),
             })
         : supabase()
@@ -218,6 +223,11 @@ export function useSaveAccount(hid: string, uid: string) {
               target_cents: row.target_cents,
               start_cents: row.start_cents,
               track: row.track,
+              rate_bp: row.rate_bp,
+              payment_cents: row.payment_cents,
+              annual_cents: row.annual_cents,
+              annual_month: row.annual_month,
+              due_on: row.due_on,
             })
             .eq('id', row.id);
       const { data, error } = await q.select().single();

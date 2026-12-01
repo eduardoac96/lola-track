@@ -16,7 +16,16 @@ import { fmtMXN, parsePesos } from '../../lib/money';
 import { Icon } from '../../ui/Icon';
 import { Sheet } from '../../ui/Sheet';
 import { Field, PrimaryButton, haptic, inputCls } from '../../ui/kit';
-import { accountSeries, finishMonth, monthChange, progressPct, realPace, type SeriesPoint } from './progress';
+import {
+  accountSeries,
+  finishMonth,
+  monthChange,
+  monthsAhead,
+  progressPct,
+  realPace,
+  simulatePayoff,
+  type SeriesPoint,
+} from './progress';
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const fmtMonth = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${day.slice(2, 4)}`;
@@ -30,8 +39,11 @@ export interface AccountProgress {
   series: SeriesPoint[];
   plan: SeriesPoint[];
   pace: number | null;
-  paceSource: 'real' | 'pagos' | null;
+  paceSource: 'contrato' | 'real' | 'pagos' | null;
   finish: string | null;
+  /** Meses antes (+) o después (−) de la fecha del contrato. */
+  ahead: number | null;
+  projection: SeriesPoint[];
   pct: number | null;
   month: number;
   lastUpdate: string | null;
@@ -58,7 +70,11 @@ export function useAccountProgress(
       const planned = items
         .filter((i) => i.section === 'quincena' && i.account_id === account.id)
         .reduce((s, i) => s + i.amount_cents, 0);
-      const pace = real ?? (planned > 0 ? planned : null);
+      const sim = account.kind === 'deuda' ? simulatePayoff(account.balance_cents, account, today) : null;
+      const pace = sim ? account.payment_cents : (real ?? (planned > 0 ? planned : null));
+      const finish = sim
+        ? sim.finish
+        : finishMonth(account.kind, account.balance_cents, account.target_cents, pace, today);
       const own = snapshots.filter((s) => s.account_id === account.id).map((s) => s.taken_on);
       const lastUpdate = own.length ? own.reduce((a, b) => (a > b ? a : b)) : null;
       return {
@@ -66,8 +82,10 @@ export function useAccountProgress(
         series,
         plan,
         pace,
-        paceSource: real ? 'real' : planned > 0 ? 'pagos' : null,
-        finish: finishMonth(account.kind, account.balance_cents, account.target_cents, pace, today),
+        paceSource: sim ? 'contrato' : real ? 'real' : planned > 0 ? 'pagos' : null,
+        finish,
+        ahead: finish && account.due_on ? monthsAhead(finish, account.due_on) : null,
+        projection: sim ? [{ day: dayKey(today), cents: account.balance_cents }, ...sim.schedule] : [],
         pct: progressPct(account.kind, account.balance_cents, account.start_cents, account.target_cents),
         month: monthChange(account.kind, series, today),
         lastUpdate,
@@ -168,7 +186,10 @@ export function ProgressOverview({ rows, onUpdate }: { rows: AccountProgress[]; 
                 <span className="truncate text-[14px] font-bold">{r.account.name}</span>
                 <span className="shrink-0 text-right text-[13px] font-bold">
                   {r.finish ? (
-                    <span className="text-abono">{fmtMonth(r.finish)}</span>
+                    <span className="flex flex-col items-end">
+                      <span className="text-abono">{fmtMonth(r.finish)}</span>
+                      {r.ahead != null && <AheadText ahead={r.ahead} />}
+                    </span>
                   ) : (
                     <span className="text-muted">
                       {r.account.track === 'saldo' ? 'Falta otro saldo' : 'Sin pagos ligados'}
@@ -179,7 +200,8 @@ export function ProgressOverview({ rows, onUpdate }: { rows: AccountProgress[]; 
             ))}
           </ol>
           <p className="m-0 text-[12px] font-medium text-muted">
-            Al ritmo real de los últimos meses; si aún no hay historia, con los pagos de tu quincena.
+            Con la tasa y el pago de tu contrato cuando los tienes; si no, al ritmo real de los últimos meses o con los
+            pagos de tu quincena.
           </p>
         </section>
       )}
@@ -308,7 +330,9 @@ export function ProgressCard({
         )}
       </button>
 
-      {!done && series.length >= 2 && <MiniChart series={series} plan={plan} kind={a.kind} name={a.name} />}
+      {!done && series.length >= 2 && (
+        <MiniChart series={series} plan={plan} projection={row.projection} kind={a.kind} name={a.name} />
+      )}
 
       {!done && (
         <div className="flex flex-col gap-0.5 text-[12px] font-semibold text-muted">
@@ -327,7 +351,17 @@ export function ProgressCard({
             <span>
               {meta ? 'Llegas a la meta en ' : 'Liquidas en '}
               <b className="text-ink">{fmtMonth(finish)}</b> · {fmtMXN(pace)}/mes{' '}
-              {paceSource === 'real' ? 'según tu historia' : 'según tus pagos'}
+              {paceSource === 'contrato'
+                ? 'con tu tasa'
+                : paceSource === 'real'
+                  ? 'según tu historia'
+                  : 'según tus pagos'}
+              {a.annual_cents ? ` + ${fmtMXN(a.annual_cents)} al año` : ''}
+            </span>
+          )}
+          {row.ahead != null && a.due_on && (
+            <span>
+              Contrato: {fmtMonth(a.due_on)} · <AheadText ahead={row.ahead} />
             </span>
           )}
           {a.track === 'saldo' && (
@@ -360,11 +394,13 @@ function fmtCompact(cents: number): string {
 function MiniChart({
   series,
   plan,
+  projection,
   kind,
   name,
 }: {
   series: SeriesPoint[];
   plan: SeriesPoint[];
+  projection: SeriesPoint[];
   kind: string;
   name: string;
 }) {
@@ -374,12 +410,12 @@ function MiniChart({
   const first = series[0]!.day;
   const lastReal = series.at(-1)!.day;
   const planIn = plan.filter((p) => p.day >= first);
-  const end = planIn.length && planIn.at(-1)!.day > lastReal ? planIn.at(-1)!.day : lastReal;
+  const end = [lastReal, planIn.at(-1)?.day ?? '', projection.at(-1)?.day ?? ''].sort().at(-1)!;
   const t0 = Date.parse(first);
   const t1 = Math.max(Date.parse(end), t0 + 86_400_000);
-  const all = [...series, ...planIn].map((p) => p.cents);
+  const all = [...series, ...planIn, ...projection].map((p) => p.cents);
   const max = Math.max(...all);
-  const min = Math.min(...all, kind === 'deuda' ? max * 0.7 : 0);
+  const min = projection.length ? 0 : Math.min(...all, kind === 'deuda' ? max * 0.7 : 0);
   const span = Math.max(1, max - min);
   const x = (day: string) => PAD.l + ((Date.parse(day) - t0) / (t1 - t0)) * (W - PAD.l - PAD.r);
   const y = (c: number) => PAD.t + (1 - (c - min) / span) * (H - PAD.t - PAD.b);
@@ -398,6 +434,16 @@ function MiniChart({
         {planIn.length > 1 && (
           <path d={path(planIn)} fill="none" stroke="var(--color-muted)" strokeWidth="1.5" strokeDasharray="4 4" />
         )}
+        {projection.length > 1 && (
+          <path
+            d={path(projection)}
+            fill="none"
+            stroke="var(--color-primary)"
+            strokeOpacity="0.45"
+            strokeWidth="2"
+            strokeDasharray="2 4"
+          />
+        )}
         <path
           d={path(series)}
           fill="none"
@@ -414,14 +460,21 @@ function MiniChart({
           {fmtMonth(end)}
         </text>
       </svg>
-      {planIn.length > 1 && (
+      {(planIn.length > 1 || projection.length > 1) && (
         <figcaption className="flex gap-3 text-[11px] font-semibold text-muted">
           <span className="flex items-center gap-1">
             <span className="h-0.5 w-3 rounded bg-primary" /> Real
           </span>
-          <span className="flex items-center gap-1">
-            <span className="w-3 border-t-2 border-dashed border-muted" /> Plan
-          </span>
+          {projection.length > 1 && (
+            <span className="flex items-center gap-1">
+              <span className="w-3 border-t-2 border-dotted border-primary" /> Proyección
+            </span>
+          )}
+          {planIn.length > 1 && (
+            <span className="flex items-center gap-1">
+              <span className="w-3 border-t-2 border-dashed border-muted" /> Plan
+            </span>
+          )}
         </figcaption>
       )}
     </figure>
@@ -537,4 +590,11 @@ function UpdateForm({
       </div>
     </Sheet>
   );
+}
+
+function AheadText({ ahead }: { ahead: number }) {
+  if (ahead === 0) return <span className="text-muted">a tiempo</span>;
+  const n = Math.abs(ahead);
+  const t = n >= 24 ? `${Math.round(n / 12)} años` : `${n} ${n === 1 ? 'mes' : 'meses'}`;
+  return ahead > 0 ? <span className="text-abono">{t} antes</span> : <span className="text-gasto">{t} tarde</span>;
 }

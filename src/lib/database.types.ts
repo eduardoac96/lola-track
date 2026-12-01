@@ -252,13 +252,18 @@ export type Database = {
       };
       fin_accounts: {
         Row: {
+          annual_cents: number | null;
+          annual_month: number | null;
           balance_cents: number;
           created_at: string;
+          due_on: string | null;
           household_id: string;
           id: string;
           kind: string;
           name: string;
           owner_id: string;
+          payment_cents: number | null;
+          rate_bp: number | null;
           sort_order: number;
           start_cents: number | null;
           target_cents: number | null;
@@ -266,13 +271,18 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          annual_cents?: number | null;
+          annual_month?: number | null;
           balance_cents?: number;
           created_at?: string;
+          due_on?: string | null;
           household_id: string;
           id?: string;
           kind: string;
           name: string;
           owner_id?: string;
+          payment_cents?: number | null;
+          rate_bp?: number | null;
           sort_order?: number;
           start_cents?: number | null;
           target_cents?: number | null;
@@ -280,13 +290,18 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          annual_cents?: number | null;
+          annual_month?: number | null;
           balance_cents?: number;
           created_at?: string;
+          due_on?: string | null;
           household_id?: string;
           id?: string;
           kind?: string;
           name?: string;
           owner_id?: string;
+          payment_cents?: number | null;
+          rate_bp?: number | null;
           sort_order?: number;
           start_cents?: number | null;
           target_cents?: number | null;

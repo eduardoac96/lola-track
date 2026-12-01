@@ -134,3 +134,53 @@ export function monthChange(kind: string, series: readonly SeriesPoint[], today:
   if (!before || !last) return 0;
   return kind === 'deuda' ? before.cents - last.cents : last.cents - before.cents;
 }
+
+export interface Terms {
+  /** Tasa mensual efectiva ×10 000 (1.1925 % → 11 925). null o 0 = sin intereses. */
+  rate_bp: number | null;
+  /** Pago mensual que va a interés + capital (sin seguros). */
+  payment_cents: number | null;
+  annual_cents: number | null;
+  /** 1–12 */
+  annual_month: number | null;
+}
+
+/**
+ * Proyección mes a mes con las condiciones del crédito: interés sobre saldo, pago mensual
+ * y anualidad. Empieza el mes siguiente a `today`. `null` si el pago no alcanza ni para los intereses.
+ */
+export function simulatePayoff(
+  balance: number,
+  t: Terms,
+  today: Date = new Date(),
+): { finish: string; months: number; schedule: SeriesPoint[] } | null {
+  if (!t.payment_cents || t.payment_cents <= 0) return null;
+  const r = (t.rate_bp ?? 0) / 1_000_000;
+  if (balance * r >= t.payment_cents) return null;
+  let b = balance;
+  let y = today.getFullYear();
+  let m = today.getMonth() + 1; // 0-based → siguiente mes
+  const schedule: SeriesPoint[] = [];
+  let n = 0;
+  while (b > 0 && n < 600) {
+    if (m > 11) {
+      m = 0;
+      y += 1;
+    }
+    let pay = t.payment_cents;
+    if (t.annual_cents && t.annual_month === m + 1) pay += t.annual_cents;
+    b = Math.max(0, Math.round(b * (1 + r)) - pay);
+    n += 1;
+    schedule.push({ day: toDay(new Date(Date.UTC(y, m, 1))), cents: b });
+    m += 1;
+  }
+  if (b > 0) return null;
+  return { finish: schedule.at(-1)!.day, months: n, schedule };
+}
+
+/** Meses entre la fecha proyectada y la del contrato: positivo = terminas antes. */
+export function monthsAhead(finish: string, dueOn: string): number {
+  const f = Number(finish.slice(0, 4)) * 12 + Number(finish.slice(5, 7));
+  const d = Number(dueOn.slice(0, 4)) * 12 + Number(dueOn.slice(5, 7));
+  return d - f;
+}

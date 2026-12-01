@@ -377,6 +377,14 @@ function AccountForm({ account, onClose }: { account: FinAccount | 'new'; onClos
   const [start, setStart] = useState(centsToInput(existing?.start_cents));
   const [track, setTrack] = useState<'pagos' | 'saldo'>((existing?.track as 'pagos' | 'saldo') ?? 'pagos');
   const startCents = start.trim() ? parsePesos(start) : null;
+  const [rate, setRate] = useState(existing?.rate_bp != null ? String(existing.rate_bp / 10000) : '');
+  const [payment, setPayment] = useState(centsToInput(existing?.payment_cents));
+  const [annual, setAnnual] = useState(centsToInput(existing?.annual_cents));
+  const [annualMonth, setAnnualMonth] = useState(String(existing?.annual_month ?? 12));
+  const [dueOn, setDueOn] = useState(existing?.due_on ?? '');
+  const [terms, setTerms] = useState(!!existing?.payment_cents);
+  const rateNum = rate.trim() ? Number(rate.replace(',', '.')) : null;
+  const rateBp = rateNum != null && Number.isFinite(rateNum) && rateNum >= 0 ? Math.round(rateNum * 10000) : null;
   const bal = parsePesos(balance);
   const tgt = parsePesos(target);
   const valid = name.trim().length > 0 && bal != null && (kind === 'deuda' || (tgt != null && tgt > 0));
@@ -400,6 +408,11 @@ function AccountForm({ account, onClose }: { account: FinAccount | 'new'; onClos
                 target_cents: kind === 'meta' ? tgt : null,
                 start_cents: kind === 'deuda' ? startCents : null,
                 track,
+                rate_bp: kind === 'deuda' ? rateBp : null,
+                payment_cents: kind === 'deuda' && payment.trim() ? parsePesos(payment) : null,
+                annual_cents: kind === 'deuda' && annual.trim() ? parsePesos(annual) : null,
+                annual_month: kind === 'deuda' && annual.trim() ? Number(annualMonth) : null,
+                due_on: kind === 'deuda' && dueOn ? dueOn : null,
               });
               onClose();
             }}
@@ -448,6 +461,60 @@ function AccountForm({ account, onClose }: { account: FinAccount | 'new'; onClos
             <input className={inputCls} inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} />
           </Field>
         )}
+        {kind === 'deuda' &&
+          (terms ? (
+            <div className="flex flex-col gap-4 rounded-[16px] bg-soft p-3">
+              <span className="text-[13px] font-bold text-muted">
+                Condiciones del crédito: con esto Lola calcula cuándo terminas y si vas adelantado o atrasado.
+              </span>
+              <Field label="Pago mensual (sin seguros)">
+                <input
+                  className={inputCls}
+                  inputMode="decimal"
+                  value={payment}
+                  onChange={(e) => setPayment(e.target.value)}
+                />
+              </Field>
+              <Field
+                label="Tasa mensual % (0 si no cobra intereses)"
+                hint="Del estado de cuenta: intereses + IVA ÷ saldo anterior."
+              >
+                <input
+                  className={inputCls}
+                  inputMode="decimal"
+                  value={rate}
+                  onChange={(e) => setRate(e.target.value)}
+                  placeholder="1.19"
+                />
+              </Field>
+              <div className="grid grid-cols-[1fr_96px] gap-2">
+                <Field label="Pago anual extra (opcional)">
+                  <input
+                    className={inputCls}
+                    inputMode="decimal"
+                    value={annual}
+                    onChange={(e) => setAnnual(e.target.value)}
+                  />
+                </Field>
+                <Field label="Mes">
+                  <select className={inputCls} value={annualMonth} onChange={(e) => setAnnualMonth(e.target.value)}>
+                    {['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'].map(
+                      (m, i) => (
+                        <option key={m} value={i + 1}>
+                          {m}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                </Field>
+              </div>
+              <Field label="Fin del contrato (opcional)">
+                <input className={inputCls} type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} />
+              </Field>
+            </div>
+          ) : (
+            <GhostButton onClick={() => setTerms(true)}>Agregar condiciones del crédito</GhostButton>
+          ))}
         <Segmented<'pagos' | 'saldo'>
           label="Cómo se actualiza"
           value={track}
