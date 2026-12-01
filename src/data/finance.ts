@@ -206,11 +206,19 @@ export function useSaveAccount(hid: string, uid: string) {
               kind: row.kind ?? 'deuda',
               balance_cents: row.balance_cents ?? 0,
               target_cents: row.target_cents ?? null,
+              start_cents: row.start_cents ?? null,
+              track: row.track ?? 'pagos',
               sort_order: Date.now(),
             })
         : supabase()
             .from('fin_accounts')
-            .update({ name: row.name, balance_cents: row.balance_cents, target_cents: row.target_cents })
+            .update({
+              name: row.name,
+              balance_cents: row.balance_cents,
+              target_cents: row.target_cents,
+              start_cents: row.start_cents,
+              track: row.track,
+            })
             .eq('id', row.id);
       const { data, error } = await q.select().single();
       if (error) throw error;
@@ -518,5 +526,87 @@ export function useToggleStep(hid: string, uid: string) {
     },
     onError: (_e, _v, snap) => restore(qc, snap),
     onSuccess: (row) => upsertInList(qc, key, row, false),
+  });
+}
+
+// ───────────────────────── Saldos reales (gráficas de avance)
+
+export type FinSnapshot = Tables<'fin_account_snapshots'>;
+
+export function useFinSnapshots(hid: string, uid: string) {
+  return useQuery({
+    queryKey: keys.finSnapshots(hid, uid),
+    queryFn: async (): Promise<FinSnapshot[]> => {
+      const { data, error } = await supabase()
+        .from('fin_account_snapshots')
+        .select('*')
+        .eq('household_id', hid)
+        .eq('owner_id', uid)
+        .order('taken_on', { ascending: false })
+        .limit(2000);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+}
+
+/** Captura el saldo real (del banco, Infonavit…). Si es el más reciente, ajusta el saldo de la cuenta. */
+export function useSetBalance(hid: string, uid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (v: { id: string; account: FinAccount; balance_cents: number; taken_on: string }) => {
+      const { data, error } = await supabase().rpc('fin_account_set_balance', {
+        p_id: v.id,
+        p_account: v.account.id,
+        p_balance_cents: v.balance_cents,
+        p_taken_on: v.taken_on,
+      });
+      if (error) throw error;
+      return data;
+    },
+    onMutate: async (v) => {
+      const snapKey = keys.finSnapshots(hid, uid);
+      const snapS = await snapshot<FinSnapshot[]>(qc, snapKey);
+      qc.setQueryData<FinSnapshot[]>(snapKey, (prev) =>
+        prev
+          ? [
+              {
+                id: v.id,
+                household_id: hid,
+                owner_id: uid,
+                account_id: v.account.id,
+                balance_cents: v.balance_cents,
+                prev_cents: null,
+                taken_on: v.taken_on,
+                created_at: new Date().toISOString(),
+              },
+              ...prev,
+            ]
+          : prev,
+      );
+      return snapS;
+    },
+    onError: (_e, _v, snap) => restore(qc, snap),
+    onSuccess: (account) => upsertInList(qc, keys.finAccounts(hid, uid), account, false),
+    onSettled: () => void qc.invalidateQueries({ queryKey: keys.finSnapshots(hid, uid) }),
+  });
+}
+
+export function useUnsetBalance(hid: string, uid: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (s: FinSnapshot) => {
+      const { data, error } = await supabase().rpc('fin_account_unset_balance', { p_snapshot: s.id });
+      if (error) throw error;
+      return data;
+    },
+    onMutate: async (s) => {
+      const key = keys.finSnapshots(hid, uid);
+      const snap = await snapshot<FinSnapshot[]>(qc, key);
+      removeFromList(qc, key, s.id);
+      return snap;
+    },
+    onError: (_e, _v, snap) => restore(qc, snap),
+    onSuccess: (account) => upsertInList(qc, keys.finAccounts(hid, uid), account, false),
   });
 }

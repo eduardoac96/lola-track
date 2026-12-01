@@ -374,6 +374,9 @@ function AccountForm({ account, onClose }: { account: FinAccount | 'new'; onClos
   const [kind, setKind] = useState<'deuda' | 'meta'>((existing?.kind as 'deuda' | 'meta') ?? 'deuda');
   const [balance, setBalance] = useState(centsToInput(existing?.balance_cents));
   const [target, setTarget] = useState(centsToInput(existing?.target_cents));
+  const [start, setStart] = useState(centsToInput(existing?.start_cents));
+  const [track, setTrack] = useState<'pagos' | 'saldo'>((existing?.track as 'pagos' | 'saldo') ?? 'pagos');
+  const startCents = start.trim() ? parsePesos(start) : null;
   const bal = parsePesos(balance);
   const tgt = parsePesos(target);
   const valid = name.trim().length > 0 && bal != null && (kind === 'deuda' || (tgt != null && tgt > 0));
@@ -395,6 +398,8 @@ function AccountForm({ account, onClose }: { account: FinAccount | 'new'; onClos
                 kind,
                 balance_cents: bal ?? 0,
                 target_cents: kind === 'meta' ? tgt : null,
+                start_cents: kind === 'deuda' ? startCents : null,
+                track,
               });
               onClose();
             }}
@@ -438,6 +443,20 @@ function AccountForm({ account, onClose }: { account: FinAccount | 'new'; onClos
             onChange={(e) => setBalance(e.target.value)}
           />
         </Field>
+        {kind === 'deuda' && (
+          <Field label="Monto original del crédito (opcional)" hint="Para mostrar el % pagado.">
+            <input className={inputCls} inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} />
+          </Field>
+        )}
+        <Segmented<'pagos' | 'saldo'>
+          label="Cómo se actualiza"
+          value={track}
+          onChange={setTrack}
+          options={[
+            { value: 'pagos', label: 'Con mis pagos' },
+            { value: 'saldo', label: 'Con el saldo real' },
+          ]}
+        />
         {kind === 'meta' && (
           <Field label="Meta">
             <input

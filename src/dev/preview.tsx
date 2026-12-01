@@ -22,7 +22,15 @@ import { GiftsScreen } from '../features/gifts/GiftsScreen';
 import { MeScreen } from '../features/me/MeScreen';
 import type { Wish, WishClaim } from '../data/wishes';
 import { dayKey } from '../lib/dates';
-import type { FinAccount, FinCheck, FinItem, FinMovement, FinPlanPoint, FinPlanStep } from '../data/finance';
+import type {
+  FinAccount,
+  FinCheck,
+  FinItem,
+  FinMovement,
+  FinPlanPoint,
+  FinPlanStep,
+  FinSnapshot,
+} from '../data/finance';
 import { currentPeriod, shiftPeriod } from '../features/finance/period';
 import { LoginScreen } from '../features/auth/LoginScreen';
 import { OnboardingScreen } from '../features/auth/OnboardingScreen';
@@ -454,6 +462,8 @@ localStorage.setItem('lola:giftsView', screen === 'wishes' ? 'deseos' : 'listas'
       kind: 'meta',
       balance_cents: 3_000_000,
       target_cents: 9_000_000,
+      start_cents: null,
+      track: 'pagos',
       sort_order: 1,
       created_at: now.toISOString(),
       updated_at: now.toISOString(),
@@ -466,11 +476,41 @@ localStorage.setItem('lola:giftsView', screen === 'wishes' ? 'deseos' : 'listas'
       kind: 'deuda',
       balance_cents: 3_000_000,
       target_cents: null,
+      start_cents: 4_500_000,
+      track: 'pagos',
       sort_order: 2,
       created_at: now.toISOString(),
       updated_at: now.toISOString(),
     },
+    {
+      id: 'a3',
+      household_id: HID,
+      owner_id: ME,
+      name: 'Camioneta',
+      kind: 'deuda',
+      balance_cents: 32_000_000,
+      target_cents: null,
+      start_cents: 45_000_000,
+      track: 'saldo',
+      sort_order: 3,
+      created_at: now.toISOString(),
+      updated_at: now.toISOString(),
+    },
   ]);
+  const snapDay = (m: number) => dayKey(new Date(now.getFullYear(), now.getMonth() - m, 28));
+  qc.setQueryData<FinSnapshot[]>(
+    keys.finSnapshots(HID, ME),
+    [5, 4, 3, 2, 1].map((m, i) => ({
+      id: `s${m}`,
+      household_id: HID,
+      owner_id: ME,
+      account_id: 'a3',
+      balance_cents: 32_000_000 + (5 - i) * 560_000,
+      prev_cents: null,
+      taken_on: snapDay(m),
+      created_at: now.toISOString(),
+    })),
+  );
   const mk = (offset: number) => {
     const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;

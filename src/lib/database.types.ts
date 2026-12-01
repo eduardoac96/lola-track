@@ -217,6 +217,39 @@ export type Database = {
           },
         ];
       };
+      fin_account_snapshots: {
+        Row: {
+          account_id: string;
+          balance_cents: number;
+          created_at: string;
+          household_id: string;
+          id: string;
+          owner_id: string;
+          prev_cents: number | null;
+          taken_on: string;
+        };
+        Insert: {
+          account_id: string;
+          balance_cents: number;
+          created_at?: string;
+          household_id: string;
+          id?: string;
+          owner_id?: string;
+          prev_cents?: number | null;
+          taken_on?: string;
+        };
+        Update: {
+          account_id?: string;
+          balance_cents?: number;
+          created_at?: string;
+          household_id?: string;
+          id?: string;
+          owner_id?: string;
+          prev_cents?: number | null;
+          taken_on?: string;
+        };
+        Relationships: [];
+      };
       fin_accounts: {
         Row: {
           balance_cents: number;
@@ -227,7 +260,9 @@ export type Database = {
           name: string;
           owner_id: string;
           sort_order: number;
+          start_cents: number | null;
           target_cents: number | null;
+          track: string;
           updated_at: string;
         };
         Insert: {
@@ -239,7 +274,9 @@ export type Database = {
           name: string;
           owner_id?: string;
           sort_order?: number;
+          start_cents?: number | null;
           target_cents?: number | null;
+          track?: string;
           updated_at?: string;
         };
         Update: {
@@ -251,7 +288,9 @@ export type Database = {
           name?: string;
           owner_id?: string;
           sort_order?: number;
+          start_cents?: number | null;
           target_cents?: number | null;
+          track?: string;
           updated_at?: string;
         };
         Relationships: [];
@@ -922,6 +961,14 @@ export type Database = {
       };
       fin_account_unmove: {
         Args: { p_movement: string };
+        Returns: Database['public']['Tables']['fin_accounts']['Row'];
+      };
+      fin_account_set_balance: {
+        Args: { p_id: string; p_account: string; p_balance_cents: number; p_taken_on: string };
+        Returns: Database['public']['Tables']['fin_accounts']['Row'];
+      };
+      fin_account_unset_balance: {
+        Args: { p_snapshot: string };
         Returns: Database['public']['Tables']['fin_accounts']['Row'];
       };
       fin_item_toggle: {

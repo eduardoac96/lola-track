@@ -6,10 +6,15 @@ import {
   useFinChecks,
   useFinItems,
   useFinMovements,
+  useFinPlanPoints,
+  useFinSnapshots,
   useToggleItem,
   type FinAccount,
   type FinCheck,
   type FinItem,
+  type FinMovement,
+  type FinPlanPoint,
+  type FinSnapshot,
 } from '../../data/finance';
 import { fmtMXN } from '../../lib/money';
 import { Icon } from '../../ui/Icon';
@@ -27,23 +32,39 @@ import {
 import { AccountSheet, ItemEditSheet, type ItemDraft } from './FinanceSheets';
 import { GastosView } from './GastosView';
 import { CaminoView } from './CaminoView';
+import { ProgressCard, ProgressOverview, UpdateBalanceSheet, useAccountProgress } from './ProgressViews';
 
 /** Mis finanzas: solo el dueño ve estas filas (RLS por owner_id). */
+const EMPTY_ACC: FinAccount[] = [];
+const EMPTY_MOV: FinMovement[] = [];
+const EMPTY_SNAP: FinSnapshot[] = [];
+const EMPTY_PTS: FinPlanPoint[] = [];
+
 export function FinanceView() {
   const { hid, userId } = useApp();
   const items = useFinItems(hid, userId);
   const checks = useFinChecks(hid, userId);
   const accounts = useFinAccounts(hid, userId);
   const movements = useFinMovements(hid, userId);
+  const snapshots = useFinSnapshots(hid, userId);
+  const points = useFinPlanPoints(hid, userId);
+  const [updating, setUpdating] = useState<FinAccount | null>(null);
   const toggle = useToggleItem(hid, userId);
   const [period, setPeriod] = useState<Period>(() => currentPeriod(new Date()));
-  const [tab, setTab] = useState<'quincena' | 'plan'>('quincena');
+  const [tab, setTab] = useState<'quincena' | 'avance' | 'plan'>('quincena');
   const [draft, setDraft] = useState<ItemDraft | null>(null);
   const [account, setAccount] = useState<FinAccount | 'new' | null>(null);
   const [showGastos, setShowGastos] = useState(false);
   const [openGrp, setOpenGrp] = useState<string | null>(null);
 
   const all = useMemo(() => items.data ?? [], [items.data]);
+  const progress = useAccountProgress(
+    accounts.data ?? EMPTY_ACC,
+    movements.data ?? EMPTY_MOV,
+    snapshots.data ?? EMPTY_SNAP,
+    all,
+    points.data ?? EMPTY_PTS,
+  );
   const accountName = useMemo(() => {
     const m = new Map<string, string>();
     for (const a of accounts.data ?? []) m.set(a.id, a.name);
@@ -106,6 +127,7 @@ export function FinanceView() {
         onChange={setTab}
         options={[
           { value: 'quincena', label: 'Quincena' },
+          { value: 'avance', label: 'Avance' },
           { value: 'plan', label: 'Plan' },
         ]}
       />
@@ -251,12 +273,18 @@ export function FinanceView() {
             );
           })}
           <AddButton label="Agregar extra" onClick={() => setDraft({ section: 'extra', grp: extras[0]?.[0] ?? '' })} />
-          <h2 className="m-0 mt-2 text-[22px] font-extrabold">Saldos</h2>
+        </>
+      )}
+
+      {tab === 'avance' && (
+        <>
+          <ProgressOverview rows={progress} onUpdate={setUpdating} />
+          <h2 className="m-0 mt-2 text-[22px] font-extrabold">Por cuenta</h2>
           {(accounts.data ?? []).length === 0 && <EmptyCard>Agrega tus deudas y tu fondo de emergencia.</EmptyCard>}
           <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
-            {(accounts.data ?? []).map((a) => (
-              <li key={a.id}>
-                <AccountCard a={a} onOpen={() => setAccount(a)} />
+            {progress.map((r) => (
+              <li key={r.account.id}>
+                <ProgressCard row={r} onOpen={() => setAccount(r.account)} onUpdate={() => setUpdating(r.account)} />
               </li>
             ))}
           </ul>
@@ -266,6 +294,7 @@ export function FinanceView() {
 
       <ItemEditSheet draft={draft} groups={extras.map(([g]) => g)} onClose={() => setDraft(null)} />
       <AccountSheet account={account} movements={movements.data ?? []} onClose={() => setAccount(null)} />
+      <UpdateBalanceSheet account={updating} snapshots={snapshots.data ?? []} onClose={() => setUpdating(null)} />
     </div>
   );
 }
@@ -349,51 +378,6 @@ function LineList({
         );
       })}
     </ul>
-  );
-}
-
-function AccountCard({ a, onOpen }: { a: FinAccount; onOpen: () => void }) {
-  const meta = a.kind === 'meta';
-  const progress = meta && a.target_cents ? pct(a.balance_cents, a.target_cents) : 0;
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full flex-col gap-2 rounded-[20px] border border-line bg-card px-4 py-3.5 text-left"
-    >
-      <span className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-[15px] font-bold">
-          <span
-            className="size-2 rounded-full"
-            style={{ background: meta ? KIND_DOT.ahorro : KIND_DOT.deuda }}
-            aria-hidden="true"
-          />
-          {a.name}
-        </span>
-        <span
-          className={`text-[17px] font-extrabold ${meta ? 'text-abono' : a.balance_cents > 0 ? 'text-gasto' : 'text-abono'}`}
-        >
-          {meta || a.balance_cents > 0 ? fmtMXN(a.balance_cents) : 'Liquidada'}
-        </span>
-      </span>
-      {meta && a.target_cents && (
-        <>
-          <div
-            className="h-2.5 overflow-hidden rounded-full bg-track"
-            role="progressbar"
-            aria-label={`Avance de ${a.name}`}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progress)}
-          >
-            <div className="h-2.5 rounded-full bg-done" style={{ width: `${progress}%` }} />
-          </div>
-          <span className="text-[12px] font-semibold text-muted">
-            {Math.round(progress)}% de {fmtMXN(a.target_cents)}
-          </span>
-        </>
-      )}
-    </button>
   );
 }
 
