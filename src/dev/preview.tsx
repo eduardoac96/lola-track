@@ -381,6 +381,7 @@ localStorage.setItem('lola:giftsView', screen === 'wishes' ? 'deseos' : 'listas'
     updated_at: at(-3, 9),
   });
   const finItems = [
+    fi('f0', 'quincena', '15', 'Nómina neta', 23500, 'ingreso'),
     fi('f1', 'quincena', '15', 'Camioneta', 5000, 'deuda'),
     fi('f2', 'quincena', '15', 'Banamex', 800, 'deuda'),
     fi('f3', 'quincena', '15', 'ATT', 2000, 'gasto'),

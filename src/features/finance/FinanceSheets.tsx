@@ -25,7 +25,7 @@ import type { PayDay } from './period';
 const NEW_GROUP = '__nuevo__';
 
 /** Editar una línea existente o crear una nueva (quincena o extra). */
-export type ItemDraft = { item: FinItem } | { section: 'quincena' | 'extra'; grp: string };
+export type ItemDraft = { item: FinItem } | { section: 'quincena' | 'extra'; grp: string; kind?: FinKind };
 
 export function ItemEditSheet({
   draft,
@@ -51,7 +51,9 @@ function ItemForm({ draft, groups, onClose }: { draft: ItemDraft; groups: string
   const section = existing?.section ?? ('section' in draft ? draft.section : 'quincena');
   const [name, setName] = useState(existing?.name ?? '');
   const [amount, setAmount] = useState(centsToInput(existing?.amount_cents));
-  const [kind, setKind] = useState<FinKind>((existing?.kind as FinKind) ?? 'gasto');
+  const [kind, setKind] = useState<FinKind>(
+    (existing?.kind as FinKind) ?? ('kind' in draft && draft.kind ? draft.kind : 'gasto'),
+  );
   const accounts = useFinAccounts(hid, userId);
   const [accountId, setAccountId] = useState(existing?.account_id ?? '');
   const [more, setMore] = useState(!!existing?.account_id);
@@ -115,16 +117,18 @@ function ItemForm({ draft, groups, onClose }: { draft: ItemDraft; groups: string
             placeholder="$0"
           />
         </Field>
-        <Segmented
-          label="Tipo"
-          value={kind}
-          onChange={setKind}
-          options={[
-            { value: 'gasto', label: 'Gasto' },
-            { value: 'deuda', label: 'Deuda' },
-            { value: 'ahorro', label: 'Ahorro' },
-          ]}
-        />
+        {kind !== 'ingreso' && (
+          <Segmented
+            label="Tipo"
+            value={kind}
+            onChange={setKind}
+            options={[
+              { value: 'gasto', label: 'Gasto' },
+              { value: 'deuda', label: 'Deuda' },
+              { value: 'ahorro', label: 'Ahorro' },
+            ]}
+          />
+        )}
         {section === 'quincena' ? (
           <Segmented<PayDay>
             label="Día de pago"

@@ -7,7 +7,7 @@ import { keys, newId, removeFromList, restore, snapshot, upsertInList } from './
 export type FinItem = Tables<'fin_items'>;
 export type FinCheck = Tables<'fin_checks'>;
 export type FinAccount = Tables<'fin_accounts'>;
-export type FinKind = 'gasto' | 'deuda' | 'ahorro';
+export type FinKind = 'gasto' | 'deuda' | 'ahorro' | 'ingreso';
 
 export function useFinItems(hid: string, uid: string) {
   return useQuery({

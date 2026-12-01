@@ -14,7 +14,16 @@ import {
 import { fmtMXN } from '../../lib/money';
 import { Icon } from '../../ui/Icon';
 import { EmptyCard, Segmented, Spinner, haptic } from '../../ui/kit';
-import { currentPeriod, pct, periodLabel, shiftPeriod, summarize, type PayDay, type Period } from './period';
+import {
+  currentPeriod,
+  monthSpending,
+  pct,
+  periodLabel,
+  shiftPeriod,
+  summarize,
+  type PayDay,
+  type Period,
+} from './period';
 import { AccountSheet, ItemEditSheet, type ItemDraft } from './FinanceSheets';
 import { GastosView } from './GastosView';
 import { CaminoView } from './CaminoView';
@@ -40,7 +49,34 @@ export function FinanceView() {
     for (const a of accounts.data ?? []) m.set(a.id, a.name);
     return (i: FinItem) => (i.account_id ? m.get(i.account_id) : undefined);
   }, [accounts.data]);
-  const lines = useMemo(() => all.filter((i) => i.section === 'quincena' && i.grp === period.grp), [all, period.grp]);
+  const lines = useMemo(
+    () => all.filter((i) => i.section === 'quincena' && i.grp === period.grp && i.kind !== 'ingreso'),
+    [all, period.grp],
+  );
+  const income = useMemo(
+    () => all.find((i) => i.section === 'quincena' && i.grp === period.grp && i.kind === 'ingreso'),
+    [all, period.grp],
+  );
+  // Gastado este mes vs. planeado (suma de ambas quincenas) para las líneas de gasto
+  const monthly = useMemo(() => {
+    const d = new Date();
+    const { rows } = monthSpending(
+      movements.data ?? [],
+      all.filter((i) => i.kind === 'gasto'),
+      d.getFullYear(),
+      d.getMonth(),
+    );
+    const planned = new Map<string, number>();
+    for (const i of all) {
+      if (i.section === 'quincena' && i.kind === 'gasto')
+        planned.set(i.name, (planned.get(i.name) ?? 0) + i.amount_cents);
+    }
+    const spent = new Map(rows.map((r) => [r.category, r.spent]));
+    return (i: FinItem) =>
+      i.kind === 'gasto' && spent.has(i.name)
+        ? { spent: spent.get(i.name) ?? 0, planned: planned.get(i.name) ?? 0 }
+        : undefined;
+  }, [movements.data, all]);
   const checkByItem = useMemo(() => {
     const m = new Map<string, FinCheck>();
     for (const c of checks.data ?? []) if (c.period === period.key) m.set(c.item_id, c);
@@ -117,6 +153,29 @@ export function FinanceView() {
               </span>
               <span>Total {fmtMXN(s.total)}</span>
             </div>
+            <div className="mt-1 flex items-center justify-between gap-2 border-t border-white/15 pt-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setDraft(income ? { item: income } : { section: 'quincena', grp: period.grp, kind: 'ingreso' })
+                }
+                className="-my-2 -ml-1 flex min-h-11 items-center gap-1 rounded-full px-1 text-[13px] font-bold text-on-hero"
+              >
+                {income ? `Ingreso ${fmtMXN(income.amount_cents)}` : '+ Agregar ingreso'}
+                <Icon name="pencil" size={14} />
+              </button>
+              {income && (
+                <span
+                  className={`rounded-full px-3 py-1 text-[14px] font-extrabold ${
+                    income.amount_cents - s.total >= 0 ? 'bg-abono-tint text-abono' : 'bg-gasto-tint text-gasto'
+                  }`}
+                >
+                  {income.amount_cents - s.total >= 0
+                    ? `Libre ${fmtMXN(income.amount_cents - s.total)}`
+                    : `Faltan ${fmtMXN(s.total - income.amount_cents)}`}
+                </span>
+              )}
+            </div>
           </section>
 
           <LineList
@@ -128,6 +187,7 @@ export function FinanceView() {
             }}
             onOpen={(i) => setDraft({ item: i })}
             accountOf={accountName}
+            monthOf={monthly}
           />
           <AddButton
             label={`Agregar al ${period.grp === '15' ? '15' : '30'}`}
@@ -139,7 +199,7 @@ export function FinanceView() {
             aria-expanded={showGastos}
             className="h-11 self-center px-3 text-[14px] font-bold text-primary-hover"
           >
-            {showGastos ? 'Ocultar gastos sueltos' : 'Gastos sueltos del mes'}
+            {showGastos ? 'Ocultar gastos del mes' : 'Registrar un gasto · ver el mes'}
           </button>
           {showGastos && <GastosView movements={movements.data ?? []} lines={all} />}
         </>
@@ -222,7 +282,9 @@ function LineList({
   onToggle,
   onOpen,
   accountOf,
+  monthOf,
 }: {
+  monthOf?: (i: FinItem) => { spent: number; planned: number } | undefined;
   rows: FinItem[];
   isDone: (i: FinItem) => boolean;
   onToggle: (i: FinItem) => void;
@@ -270,6 +332,16 @@ function LineList({
                   {i.name}
                 </span>
                 {acc && <span className="truncate text-[12px] font-semibold text-muted">Abona a {acc}</span>}
+                {(() => {
+                  const mo = monthOf?.(i);
+                  if (!mo) return null;
+                  const over = mo.spent > mo.planned;
+                  return (
+                    <span className={`truncate text-[12px] font-bold ${over ? 'text-gasto' : 'text-muted'}`}>
+                      Este mes {fmtMXN(mo.spent)} de {fmtMXN(mo.planned)}
+                    </span>
+                  );
+                })()}
               </span>
               <span className={`text-[15px] font-extrabold ${done ? 'text-muted' : ''}`}>{fmtMXN(i.amount_cents)}</span>
             </button>
